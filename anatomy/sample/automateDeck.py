@@ -112,7 +112,9 @@ with open(OUTPUT_CSV, "w", newline="", encoding="utf-8") as outfile:
                 anatomy_name,
                 background_path,
                 overlay_path
-            ])
+            ]) 
+            todo: 
+            # change this order to match the card format in anki.
 
             generated_cards += 1
 
