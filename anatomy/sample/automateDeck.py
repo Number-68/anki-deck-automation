@@ -1,28 +1,31 @@
 import csv
 import os
 
+# Configuration
 INPUT_CSV = "anatomylist.csv"
 OUTPUT_CSV = "anki_import.csv"
 BACKGROUND_IMAGE = "Background.PNG"
 
-# PNGs referenced by the source CSV
-csv_files = set()
+# Track files
+referenced_pngs = set()
+generated_cards = 0
+missing_files = set()
 
-# PNGs actually found in the folder
+# Find all PNG files in the current folder
 folder_files = {
     file
     for file in os.listdir(".")
     if file.lower().endswith(".png")
 }
 
-# Create the Anki CSV
+# Create the Anki import CSV
 with open(INPUT_CSV, newline="", encoding="utf-8") as infile, \
      open(OUTPUT_CSV, "w", newline="", encoding="utf-8") as outfile:
 
     reader = csv.reader(infile)
     writer = csv.writer(outfile)
 
-    # Anki fields
+    # Header row
     writer.writerow(["Name", "Base", "Overlay"])
 
     for row in reader:
@@ -34,28 +37,32 @@ with open(INPUT_CSV, newline="", encoding="utf-8") as infile, \
         name = row[0].strip()
         overlay = row[1].strip()
 
-        csv_files.add(overlay)
+        referenced_pngs.add(overlay)
 
-        # Write the row Anki will import
-        writer.writerow([
-            name,
-            BACKGROUND_IMAGE,
-            overlay,
-        ])
+        # Only create a card if the PNG exists
+        if overlay in folder_files:
 
-# Check for missing files
-missing_files = csv_files - folder_files
+            writer.writerow([
+                name,
+                BACKGROUND_IMAGE,
+                overlay
+            ])
 
-# Ignore Background.PNG when looking for unused files
-used_files = csv_files | {BACKGROUND_IMAGE}
+            generated_cards += 1
 
+        else:
+            missing_files.add(overlay)
+
+# Find PNGs that exist but aren't referenced
+used_files = referenced_pngs | {BACKGROUND_IMAGE}
 unused_files = folder_files - used_files
 
+# Results
 print("=" * 50)
 print("SUMMARY")
 print("=" * 50)
 
-print(f"\nCards generated: {len(csv_files)}")
+print(f"\nCards generated: {generated_cards}")
 
 if missing_files:
     print("\nMissing PNGs:")
