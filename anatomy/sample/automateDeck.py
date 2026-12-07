@@ -1,82 +1,150 @@
 import csv
 import os
 
-# Configuration
+# ==================================================
+# CONFIGURATION
+# ==================================================
+
 INPUT_CSV = "anatomylist.csv"
-OUTPUT_CSV = "anki_import.csv"
-BACKGROUND_IMAGE = "Background.PNG"
+OUTPUT_CSV = "Personal_anatomy.csv"
+ROOT_FOLDER = "binofcards"
+BACKGROUND_FILENAME = "Background.PNG"
 
-# Track files
-referenced_pngs = set()
-generated_cards = 0
-missing_files = set()
+# ==================================================
+# LOAD LOOKUP TABLE
+# filename -> anatomy name
+# ==================================================
 
-# Find all PNG files in the current folder
-folder_files = {
-    file
-    for file in os.listdir(".")
-    if file.lower().endswith(".png")
-}
+anatomy_lookup = {}
 
-# Create the Anki import CSV
-with open(INPUT_CSV, newline="", encoding="utf-8") as infile, \
-     open(OUTPUT_CSV, "w", newline="", encoding="utf-8") as outfile:
+with open(INPUT_CSV, newline="", encoding="utf-8") as infile:
 
     reader = csv.reader(infile)
-    writer = csv.writer(outfile)
-
-    # Header row
-    writer.writerow(["Name", "Base", "Overlay"])
 
     for row in reader:
 
-        # Skip malformed rows
         if len(row) < 2:
             continue
 
-        name = row[0].strip()
-        overlay = row[1].strip()
+        anatomy_name = row[0].strip()
+        filename = row[1].strip()
 
-        referenced_pngs.add(overlay)
+        anatomy_lookup[filename] = anatomy_name
 
-        # Only create a card if the PNG exists
-        if overlay in folder_files:
+# ==================================================
+# TRACKING
+# ==================================================
+
+generated_cards = 0
+
+missing_from_csv = []
+missing_backgrounds = []
+
+# ==================================================
+# CREATE ANKI CSV
+# ==================================================
+
+with open(OUTPUT_CSV, "w", newline="", encoding="utf-8") as outfile:
+
+    writer = csv.writer(outfile)
+
+    writer.writerow([
+        "Name",
+        "Base",
+        "Overlay"
+    ])
+
+    # Visit every subfolder beneath binofcards
+    for root, dirs, files in os.walk(ROOT_FOLDER):
+
+        png_files = [
+            file
+            for file in files
+            if file.lower().endswith(".png")
+        ]
+
+        if not png_files:
+            continue
+
+        # Find this folder's background
+        background = None
+
+        for file in png_files:
+
+            if file.lower() == BACKGROUND_FILENAME.lower():
+                background = file
+                break
+
+        if background is None:
+            missing_backgrounds.append(root)
+            continue
+
+        background_path = os.path.join(
+            root,
+            background
+        ).replace("\\", "/")
+
+        # Process every overlay in the folder
+        for file in png_files:
+
+            # Skip the background itself
+            if file.lower() == BACKGROUND_FILENAME.lower():
+                continue
+
+            # Overlay must exist in anatomylist.csv
+            if file not in anatomy_lookup:
+
+                missing_from_csv.append(
+                    os.path.join(root, file)
+                    .replace("\\", "/")
+                )
+
+                continue
+
+            anatomy_name = anatomy_lookup[file]
+
+            overlay_path = os.path.join(
+                root,
+                file
+            ).replace("\\", "/")
 
             writer.writerow([
-                name,
-                BACKGROUND_IMAGE,
-                overlay
+                anatomy_name,
+                background_path,
+                overlay_path
             ])
 
             generated_cards += 1
 
-        else:
-            missing_files.add(overlay)
+# ==================================================
+# REPORT
+# ==================================================
 
-# Find PNGs that exist but aren't referenced
-used_files = referenced_pngs | {BACKGROUND_IMAGE}
-unused_files = folder_files - used_files
-
-# Results
-print("=" * 50)
+print("=" * 60)
 print("SUMMARY")
-print("=" * 50)
+print("=" * 60)
 
 print(f"\nCards generated: {generated_cards}")
 
-if missing_files:
-    print("\nMissing PNGs:")
-    for file in sorted(missing_files):
-        print(f"  {file}")
-else:
-    print("\nNo missing PNGs.")
+if missing_backgrounds:
 
-if unused_files:
-    print("\nUnused PNGs:")
-    for file in sorted(unused_files):
-        print(f"  {file}")
+    print("\nFolders missing Background.PNG:")
+
+    for folder in sorted(missing_backgrounds):
+        print(f"  {folder}")
+
 else:
-    print("\nNo unused PNGs.")
+    print("\nNo missing backgrounds.")
+
+if missing_from_csv:
+
+    print("\nPNGs not found in anatomylist.csv:")
+
+    for file in sorted(missing_from_csv):
+        print(f"  {file}")
+
+else:
+    print("\nAll PNGs matched anatomylist.csv.")
 
 print(f"\nCreated: {OUTPUT_CSV}")
 print("\nDone.")
