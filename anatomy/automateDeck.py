@@ -56,7 +56,8 @@ with open(OUTPUT_CSV, "w", newline="", encoding="utf-8") as outfile:
         "Base",
         "Overlay"
     ])
-
+    # todo: change the row order so that you don't have to manually align them in anki every single time... 
+    # or you can change the shape of the anki. which seems a lot less intricate.
     files = os.listdir(".")
 
     png_files = {
